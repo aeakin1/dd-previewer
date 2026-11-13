@@ -1,0 +1,32 @@
+[project]
+name = "dd-previewer"
+version = "0.1.0"
+description = "Write a PDF preview of the images and fonts in a Dungeondraft pack."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "aeakin1" }]
+keywords = ["dungeondraft", "pdf", "preview"]
+classifiers = [
+    "Environment :: Console",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+    "fpdf2>=2.7.9",
+    "fonttools>=4.34",
+    "pillow>=10",
+]
+
+[project.scripts]
+dd-preview = "dd_previewer.__main__:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
