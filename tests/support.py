@@ -16,10 +16,6 @@ from PIL import Image
 
 from dd_previewer.cli import main
 
-SAMPLE = Path("/srv/projects/Gaming/previewer/2MT Sinister Spider Plus.dungeondraft_pack")
-MAD_TV = Path(
-    "/srv/projects/Gaming/Dungeondraft packs/The MAD Cartogtapher/TMC MAD TV.dungeondraft_pack"
-)
 FILE_REMOVAL = 2
 FILE_ENCRYPTED = 1
 

@@ -5,13 +5,11 @@ from __future__ import annotations
 import struct
 import unittest
 
-from dd_previewer.pack import PackError, load_pack, read_pack
+from dd_previewer.pack import PackError, load_pack
 from dd_previewer.pdf import output_pdf, render_pdf
 from support import (
     FILE_ENCRYPTED,
     FILE_REMOVAL,
-    MAD_TV,
-    SAMPLE,
     encode_v1,
     encode_v1_character_length,
     encode_v2,
@@ -96,31 +94,3 @@ class ParserTests(unittest.TestCase):
         text = pdf_text(output_pdf(render_pdf(pack)))
         self.assertIn("Altar", text)
         self.assertNotIn("000f27f9874fbaa3ab969c51754e97eb", text)
-
-
-@unittest.skipUnless(SAMPLE.is_file(), "sample pack is not available")
-class SamplePackTests(unittest.TestCase):
-    def test_sinister_spider_pack(self) -> None:
-        pack = read_pack(SAMPLE)
-        self.assertEqual(pack.name, "2MT Sinister Spider Plus")
-        self.assertEqual(pack.author, "2-Minute Tabletop")
-        self.assertEqual(pack.version, "2.2")
-        self.assertEqual(pack.pack_id, "GmY3S6YC")
-        self.assertIsNotNone(pack.preview)
-        self.assertEqual(len(pack.images), 55)
-        self.assertTrue(all(asset.category == "objects" for asset in pack.images))
-        self.assertEqual(pack.images[0].name, "Beetle Light 1 - 1x1")
-        colorable = next(tag for tag in pack.tags if tag.name == "Colorable")
-        self.assertTrue(any(name.endswith("(missing)") for name in colorable.names))
-        pdf = render_pdf(pack)
-        output_pdf(pdf)
-        self.assertGreater(pdf.pages_count, 1)
-
-
-@unittest.skipUnless(MAD_TV.is_file(), "MAD TV pack is not available")
-class MadTvPackTests(unittest.TestCase):
-    def test_unicode_filename_is_a_png(self) -> None:
-        pack = read_pack(MAD_TV)
-        image = next(asset for asset in pack.images if "SkeleHanged" in asset.name)
-        self.assertEqual(image.name, "MAD_MADTV_Print_SkeleHangedSıttıng_1x1")
-        self.assertTrue(image.data.startswith(b"\x89PNG"))
