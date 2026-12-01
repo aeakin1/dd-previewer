@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-dd-preview = "dd_previewer.__main__:main"
+dd-preview = "dd_previewer.cli:main"
 
 [build-system]
 requires = ["setuptools>=61"]

@@ -323,11 +323,17 @@ def _is_preview(path: str) -> bool:
     return bool(parts) and parts[-1] == "preview.png" and "textures" not in parts
 
 
+def _is_thumbnail(path: str) -> bool:
+    """UI thumbnails are hash-named copies of the named textures."""
+    parts = [part.lower() for part in path.replace("\\", "/").split("/") if part]
+    return "thumbnails" in parts
+
+
 def _images(blobs: dict[str, bytes], preview: tuple[str, bytes] | None) -> list[Asset]:
     preview_path = preview[0] if preview else None
     assets: list[Asset] = []
     for path, blob in blobs.items():
-        if path == preview_path or _is_preview(path):
+        if path == preview_path or _is_preview(path) or _is_thumbnail(path):
             continue
         suffix = PurePosixPath(path.replace("\\", "/")).suffix.lower()
         if suffix not in IMAGE_SUFFIXES:

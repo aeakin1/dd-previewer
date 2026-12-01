@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import io
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from fontTools.ttLib import TTFont
 from fpdf import FPDF
 from PIL import Image
 
-from dd_previewer.pck import Asset, FontAsset, Pack
+from dd_previewer.pack import Asset, FontAsset, Pack
 
 MARGIN = 12.7
 COLS = 3
@@ -19,6 +20,11 @@ IMG_MAX_H = 42.0
 CAPTION_H = 9.0
 CELL_H = IMG_MAX_H + CAPTION_H + 3.0
 PAGE_BOTTOM = 279.4 - MARGIN
+# 150 dpi at the size each image is drawn: about 61x42 mm in the grid,
+# and 70x55 mm for the pack preview.
+GRID_THUMB = (360, 250)
+PREVIEW_THUMB = (420, 420)
+JPEG_QUALITY = 80
 
 _FONT_CANDIDATES = (
     (
@@ -80,6 +86,7 @@ def render_pdf(pack: Pack) -> FPDF:
     if pack.author:
         pdf.set_author(pack.author)
     pdf.set_creator("dd-preview")
+    pdf.set_image_filter("DCTDecode")
     family = _use_font(pdf)
     pdf.add_page()
     _header(pdf, pack, family)
@@ -99,7 +106,14 @@ def render_pdf(pack: Pack) -> FPDF:
     return pdf
 
 
-def prepare_image(data: bytes) -> Image.Image:
+@dataclass(frozen=True)
+class Thumbnail:
+    data: bytes
+    width: int
+    height: int
+
+
+def prepare_image(data: bytes, max_size: tuple[int, int] = GRID_THUMB) -> Thumbnail:
     with Image.open(io.BytesIO(data)) as opened:
         image = opened.copy()
     if image.mode == "P":
@@ -111,8 +125,12 @@ def prepare_image(data: bytes) -> Image.Image:
         image = background
     elif image.mode != "RGB":
         image = image.convert("RGB")
-    image.thumbnail((400, 400), Image.Resampling.LANCZOS)
-    return image
+    image.thumbnail(max_size, Image.Resampling.LANCZOS)
+    if image.width <= 0 or image.height <= 0:
+        raise ValueError("empty image")
+    encoded = io.BytesIO()
+    image.save(encoded, format="JPEG", quality=JPEG_QUALITY, optimize=True)
+    return Thumbnail(encoded.getvalue(), image.width, image.height)
 
 
 def _use_font(pdf: FPDF) -> str:
@@ -159,14 +177,14 @@ def _header(pdf: FPDF, pack: Pack, family: str) -> None:
 
 def _draw_preview(pdf: FPDF, data: bytes) -> None:
     try:
-        image = prepare_image(data)
+        image = prepare_image(data, PREVIEW_THUMB)
     except Exception:
         return
     width, height = _fit(image.width, image.height, 70, 55)
     if width <= 0 or height <= 0:
         return
     _ensure(pdf, height + 2)
-    pdf.image(image, x=MARGIN, y=pdf.get_y(), w=width, h=height)
+    pdf.image(image.data, x=MARGIN, y=pdf.get_y(), w=width, h=height)
     pdf.set_y(pdf.get_y() + height + 2)
 
 
@@ -205,7 +223,13 @@ def _draw_asset(pdf: FPDF, family: str, asset: Asset, x: float, y: float, col_w:
         pdf.cell(col_w, 4, _text(family, "unreadable image"), align="C")
     else:
         width, height = _fit(image.width, image.height, col_w, IMG_MAX_H)
-        pdf.image(image, x=x + (col_w - width) / 2, y=y + (IMG_MAX_H - height) / 2, w=width, h=height)
+        pdf.image(
+            image.data,
+            x=x + (col_w - width) / 2,
+            y=y + (IMG_MAX_H - height) / 2,
+            w=width,
+            h=height,
+        )
     pdf.set_font(family, size=8)
     caption_y = y + IMG_MAX_H + 1
     for line in _clip_lines(pdf, _text(family, asset.name), col_w, 2):
@@ -341,7 +365,7 @@ def _tag_appendix(pdf: FPDF, pack: Pack, family: str) -> None:
         pdf.ln(1)
 
 
-def _safe_image(data: bytes) -> Image.Image | None:
+def _safe_image(data: bytes) -> Thumbnail | None:
     try:
         return prepare_image(data)
     except Exception:
